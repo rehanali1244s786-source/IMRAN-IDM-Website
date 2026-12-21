@@ -59,3 +59,18 @@ Sign in at `/admin` and open **Website pricing**. Create up to six configurable 
 Telegram: @dockworldwide. WhatsApp: +92 311 4257759. Visitors contact the owner to purchase; payments are not processed automatically. Price plans and activation keys are separate: set a purchased license's actual expiry date when generating its key in the admin panel.
 
 The home page uses a cached, compressed WebP logo and icon, a small deferred storefront script, and gzip responses. A release remains unavailable until actual public EXE and corresponding source links are configured. Deployment requires internet connectivity for currency estimates, HTTPS, and persistent storage.
+
+## Vercel + Neon/Postgres deployment
+
+The root `app.py` exports the FastAPI application for Vercel. `vercel.json` includes the public assets and security headers. In the Vercel dashboard import this GitHub repository, select FastAPI (automatic detection), and connect an external Neon/Postgres database from Marketplace. Scope the database credentials and secrets to the production environment. The application **requires** a durable PostgreSQL URL on Vercel; no license, prices, sessions or rate-limit state is stored on ephemeral function files.
+
+Set these sensitive environment variables in the Vercel project, not in Git:
+
+- `DATABASE_URL` (Neon pooled PostgreSQL connection string; TLS required by Neon), or `POSTGRES_URL`.
+- `IMRAN_ADMIN_PASSWORD` (at least 16 characters; use a unique long random password).
+- `IMRAN_SERVER_SECRET` (at least 32 random characters; retain it securely, because changing it invalidates existing keys/session tokens).
+- `IMRAN_ALLOW_SHORT_KEYS=0` (recommended; allow short keys only with explicit awareness of their weakness).
+
+The first application startup creates tables in the new database. Database-backed rate limits work across function instances; a single shared refresh lease coalesces currency fetches. The app checks the database at `/health`. Verify public home, admin auth/CSRF, key issuance, activation, expiry and revocation, and persisted pricing against the real Postgres service before releasing the desktop installer. No existing live database has been migrated. The SQLite mode remains available on a local or persistent-volume host.
+
+A commercial sales site should use a Vercel plan permitting commercial use, and storage usage can be separately billed. Do not expose environment secrets or visitor data. The public release URLs still require both a verified installer and its matching source.

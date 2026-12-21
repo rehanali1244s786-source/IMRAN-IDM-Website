@@ -1,0 +1,10 @@
+.env
+.env.*
+data/
+*.sqlite3*
+__pycache__/
+.venv/
+desktop/
+test_*
+Dockerfile
+railway.toml

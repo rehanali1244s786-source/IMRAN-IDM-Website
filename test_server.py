@@ -1,4 +1,4 @@
-import tempfile,unittest,time,re
+import tempfile,unittest,time,re,os
 from unittest.mock import patch
 from datetime import datetime,timezone,timedelta
 from pathlib import Path
@@ -50,6 +50,17 @@ class ActivationTests(unittest.TestCase):
         self.assertEqual(self.c.get('/hero.webp').headers['content-type'],'image/webp')
         self.assertEqual(self.c.get('/shop.js').status_code,200)
         r=self.c.get('/',headers={'Accept-Encoding':'gzip'});self.assertEqual(r.headers.get('content-encoding'),'gzip')
+    def test_persistent_rate_limit(self):
+        svc=self.app.state.svc
+        svc.limit('test-scope','test-client',2,3600)
+        second=create_app(self.path,'random-server-secret-for-tests-only-12345','test-password-only-12345',False,True)
+        second.state.svc.limit('test-scope','test-client',2,3600)
+        from fastapi import HTTPException
+        with self.assertRaises(HTTPException) as caught:svc.limit('test-scope','test-client',2,3600)
+        self.assertEqual(caught.exception.status_code,429)
+    def test_vercel_requires_postgres(self):
+        with patch.dict(os.environ,{'VERCEL':'1'},clear=True):
+            with self.assertRaisesRegex(RuntimeError,'PostgreSQL'):create_app(secret='a'*32,password='b'*16)
     def test_admin_auth_and_csrf(self):
         self.assertEqual(self.c.get('/api/admin/licenses').status_code,401);self.assertEqual(self.c.post('/api/admin/login',json={'password':'wrong'}).status_code,401)
         h=self.login();self.assertEqual(self.c.get('/admin').status_code,200);self.assertEqual(self.c.get('/').status_code,200);self.assertEqual(self.c.post('/api/admin/licenses',json={'expiry_date':self.expiry}).status_code,403);self.assertEqual(self.c.post('/api/admin/logout',headers=h).status_code,200);self.assertEqual(self.c.get('/api/admin/licenses').status_code,401)

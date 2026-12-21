@@ -42,17 +42,19 @@ class Storefront:
         self.service = service
         self.lock = threading.Lock()
         self.refreshing = False
-        self.next_attempt = 0
         self.rates = {}
         self.as_of = 0
         self.next_update = 0
-        with service.db() as c:
-            c.execute('CREATE TABLE IF NOT EXISTS storefront (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
+        self._read_cache()
+
+    def _read_cache(self):
+        with self.service.db() as c:
             row = c.execute("SELECT value FROM storefront WHERE key='fx'").fetchone()
         if row:
             try:
                 data=json.loads(row['value'])
-                self.rates=data['rates'];self.as_of=data['as_of'];self.next_update=data['next_update']
+                with self.lock:
+                    self.rates=data['rates'];self.as_of=data['as_of'];self.next_update=data['next_update']
             except (KeyError,ValueError,TypeError): pass
 
     def settings(self):
@@ -67,11 +69,21 @@ class Storefront:
 
     def maybe_refresh(self):
         now=int(time.time())
+        self._read_cache()
         with self.lock:
-            if self.refreshing or now < self.next_attempt or (self.rates and now < self.next_update):
+            if self.refreshing or (self.rates and now < self.next_update):
                 return
             self.refreshing=True
-        threading.Thread(target=self._refresh, daemon=True, name='currency-refresh').start()
+        try:
+            # Atomically lease the refresh across serverless instances.
+            with self.service.db() as c:
+                claimed=c.execute('UPDATE fx_refresh SET next_attempt=? WHERE id=1 AND next_attempt<=?',(now+3600,now)).rowcount
+            if claimed:
+                self._refresh()
+            else:
+                self._read_cache()
+        finally:
+            with self.lock:self.refreshing=False
 
     def _refresh(self):
         try:
@@ -94,13 +106,12 @@ class Storefront:
             cached={'rates':rates,'as_of':as_of,'next_update':next_update}
             with self.service.db() as c:
                 c.execute("INSERT INTO storefront VALUES ('fx',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (json.dumps(cached),))
+                c.execute('UPDATE fx_refresh SET next_attempt=? WHERE id=1',(next_update,))
             with self.lock:
                 self.rates=rates;self.as_of=as_of;self.next_update=next_update
         except Exception:
             # A provider outage must never prevent the storefront or activation APIs from working.
-            with self.lock: self.next_attempt=int(time.time())+3600
-        finally:
-            with self.lock: self.refreshing=False
+            pass
 
     def quote(self, requested):
         settings=self.settings()
