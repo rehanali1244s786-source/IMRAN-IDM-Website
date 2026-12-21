@@ -1,0 +1,9 @@
+{
+  "name": "imran-idm-website",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": { "build": "node --check netlify/functions/api.mjs && node --check netlify/lib/activation.mjs", "test": "node --test netlify/test/*.test.mjs" },
+  "dependencies": { "@netlify/database": "2.0.1" }
+}
