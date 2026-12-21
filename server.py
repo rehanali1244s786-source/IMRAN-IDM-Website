@@ -8,6 +8,8 @@ from contextlib import contextmanager
 from fastapi import FastAPI, Request, HTTPException, Response
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
+from starlette.middleware.gzip import GZipMiddleware
+from storefront import Storefront, StoreSettings
 
 HERE=Path(__file__).resolve().parent
 ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -102,6 +104,8 @@ def create_app(data_path=None, secret=None, password=None, secure=None, short=No
     svc=Service(data_path or os.environ.get('IMRAN_DB','data/activation.sqlite3'),secret or os.environ.get('IMRAN_SERVER_SECRET',''),password or os.environ.get('IMRAN_ADMIN_PASSWORD',''),secure if secure is not None else os.environ.get('IMRAN_LOCAL_DEV')!='1',short if short is not None else os.environ.get('IMRAN_ALLOW_SHORT_KEYS')=='1')
     app=FastAPI(title='IMRAN IDM Activation',docs_url=None,redoc_url=None,openapi_url=None)
     app.state.svc=svc
+    shop=Storefront(svc);app.state.shop=shop
+    app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=4)
     @app.middleware('http')
     async def headers(request,call_next):
         response=await call_next(request)
@@ -115,9 +119,23 @@ def create_app(data_path=None, secret=None, password=None, secure=None, short=No
         with svc.db() as c:c.execute('SELECT 1 FROM licenses LIMIT 1').fetchone()
         return {'status':'ok','service':'IMRAN-IDM-activation'}
     @app.get('/')
-    def home():return FileResponse(HERE/'public/index.html')
+    def home():return FileResponse(HERE/'public/index.html',headers={'Cache-Control':'no-cache'})
     @app.get('/icon.png')
-    def icon():return FileResponse(HERE/'public/icon.png')
+    def icon():return FileResponse(HERE/'public/icon.png',headers={'Cache-Control':'public, max-age=86400'})
+    @app.get('/hero.webp')
+    def hero():return FileResponse(HERE/'public/hero.webp',headers={'Cache-Control':'public, max-age=86400'})
+    @app.get('/shop.js')
+    def shop_js():return FileResponse(HERE/'public/shop.js',media_type='application/javascript',headers={'Cache-Control':'no-cache'})
+    @app.get('/api/pricing')
+    def pricing(currency:str='PKR'):
+        if not re.fullmatch(r'[A-Z]{3}',currency):raise HTTPException(400,'Invalid currency code.')
+        return shop.quote(currency)
+    @app.get('/api/admin/pricing')
+    def admin_pricing(r:Request):
+        svc.auth(r);return shop.settings()
+    @app.put('/api/admin/pricing')
+    def save_pricing(p:StoreSettings,r:Request):
+        svc.auth(r,True);return shop.save(p)
     @app.get('/admin')
     @app.get('/admin/')
     def admin():return FileResponse(HERE/'public/admin.html')

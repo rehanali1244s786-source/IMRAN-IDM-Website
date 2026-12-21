@@ -51,3 +51,11 @@ The activation service can be used to manage separately sold official distributi
 ## Tests
 
 Install a compatible HTTP test client (httpx or httpx2) and run `python test_server.py`. This verifies login, authorization and CSRF, short/strong generation, rejection of past expiry, automatic saved-token validation, revocation and database persistence. The admin interface and installer are not visually verified or built in this environment.
+
+## Website prices and customer contact
+
+Sign in at `/admin` and open **Website pricing**. Create up to six configurable plans, enter a name, validity in days, and an amount in PKR. Leave a price empty to hide that plan. Save to publish the updated prices. Prices are persisted in the same SQLite database as the activation system; no sample prices are published. The website shows converted estimates in currencies provided by ExchangeRate-API. The server fetches a PKR-based snapshot once per day (cached on the persistent volume), and sends only converted product amounts to visitors. If rates cannot be retrieved, base-currency pricing remains available. The website attributes the rate provider and displays the last rate date.
+
+Telegram: @dockworldwide. WhatsApp: +92 311 4257759. Visitors contact the owner to purchase; payments are not processed automatically. Price plans and activation keys are separate: set a purchased license's actual expiry date when generating its key in the admin panel.
+
+The home page uses a cached, compressed WebP logo and icon, a small deferred storefront script, and gzip responses. A release remains unavailable until actual public EXE and corresponding source links are configured. Deployment requires internet connectivity for currency estimates, HTTPS, and persistent storage.
