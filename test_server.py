@@ -13,6 +13,8 @@ class ActivationTests(unittest.TestCase):
         r=self.c.post('/api/admin/login',json={'password':'test-password-only-12345'});self.assertEqual(r.status_code,200);return {'X-CSRF-Token':r.json()['csrf']}
     def create(self,short=False):
         h=self.login();r=self.c.post('/api/admin/licenses',json={'expiry_date':self.expiry,'customer':'Test order','short':short},headers=h);self.assertEqual(r.status_code,200,r.text);return h,r.json()
+    def test_health(self):
+        r=self.c.get('/health');self.assertEqual(r.status_code,200);self.assertEqual(r.json(),{'status':'ok','service':'IMRAN-IDM-activation'})
     def test_admin_auth_and_csrf(self):
         self.assertEqual(self.c.get('/api/admin/licenses').status_code,401);self.assertEqual(self.c.post('/api/admin/login',json={'password':'wrong'}).status_code,401)
         h=self.login();self.assertEqual(self.c.get('/admin').status_code,200);self.assertEqual(self.c.get('/').status_code,200);self.assertEqual(self.c.post('/api/admin/licenses',json={'expiry_date':self.expiry}).status_code,403);self.assertEqual(self.c.post('/api/admin/logout',headers=h).status_code,200);self.assertEqual(self.c.get('/api/admin/licenses').status_code,401)
