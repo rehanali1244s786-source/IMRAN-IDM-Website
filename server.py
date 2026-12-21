@@ -110,6 +110,10 @@ def create_app(data_path=None, secret=None, password=None, secure=None, short=No
         if request.url.path.startswith(('/admin','/api/')):response.headers['Cache-Control']='no-store'
         if svc.secure:response.headers['Strict-Transport-Security']='max-age=31536000'
         return response
+    @app.get('/health')
+    def health():
+        with svc.db() as c:c.execute('SELECT 1 FROM licenses LIMIT 1').fetchone()
+        return {'status':'ok','service':'IMRAN-IDM-activation'}
     @app.get('/')
     def home():return FileResponse(HERE/'public/index.html')
     @app.get('/icon.png')
